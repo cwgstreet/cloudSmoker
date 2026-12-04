@@ -267,7 +267,7 @@ static float probeF(SteinhartHart& sh, ProbeId id, float vccV, float vadcV) {
 // Raw Steinhart-Hart reading in degF for one probe, with no calibration applied.
 // Prints the measured divider voltage each time, for diagnosis during calibration.
 // Returns NAN for an unplugged or open probe, so a capture can be refused.
-static float rawProbeF(ProbeId id) {
+static float rawProbeF(ProbeId id, float railV) {
   float v = NAN;
   SteinhartHart* sh = nullptr;
 
@@ -292,16 +292,44 @@ static float rawProbeF(ProbeId id) {
       return NAN;
   }
 
-  return sh->getTempFahrenheit(calRailV(), v);
+  float tempF = sh->getTempFahrenheit(railV, v);
+  return tempF;
 }
 
-// Settling test: feed one reading per second. Returns true when the last 10 readings span
-// less than 0.5 degF, and sets out to their average. A NaN reading restarts the window.
+// Rolling mean of the live +5 V rail over the last 10 capture samples. Rail wander moves the
+// ice-point reading by about 0.2 F per mV, so captures use this mean rather than one read.
+static float railWin[10];
+static uint8_t railWinCount = 0;
+
+static float railWindowMean(float rail) {
+  if (isnan(rail)) {
+    return NAN;
+  }
+  if (railWinCount < 10) {
+    railWin[railWinCount++] = rail;
+  } else {
+    for (uint8_t i = 1; i < 10; i++) {
+      railWin[i - 1] = railWin[i];
+    }
+    railWin[9] = rail;
+  }
+  float sum = 0.0f;
+  for (uint8_t i = 0; i < railWinCount; i++) {
+    sum += railWin[i];
+  }
+  return sum / railWinCount;
+}
+
+// median is discarded and not added. Returns true when the last 10 accepted readings have a
+// standard deviation under CAL_SETTLE_SD_F, and sets out to their mean. A NaN restarts the window.
+static const float CAL_SETTLE_SD_F = 0.3f;
+
 static bool settleStep(float reading, float* window, uint8_t& count, float& out) {
   if (isnan(reading)) {
     count = 0;
     return false;
   }
+
   if (count < 10) {
     window[count++] = reading;
   } else {  // slide the window: drop the oldest, add the newest
@@ -314,16 +342,18 @@ static bool settleStep(float reading, float* window, uint8_t& count, float& out)
     return false;
   }
 
-  float lo = window[0];
-  float hi = window[0];
   float sum = 0.0f;
   for (uint8_t i = 0; i < 10; i++) {
-    if (window[i] < lo) lo = window[i];
-    if (window[i] > hi) hi = window[i];
     sum += window[i];
   }
-  if (hi - lo < 0.5f) {
-    out = sum / 10.0f;
+  float mean = sum / 10.0f;
+  float var = 0.0f;
+  for (uint8_t i = 0; i < 10; i++) {
+    float d = window[i] - mean;
+    var += d * d;
+  }
+  if (sqrtf(var / 10.0f) < CAL_SETTLE_SD_F) {
+    out = mean;
     return true;
   }
   return false;
@@ -780,7 +810,7 @@ static uint8_t editMeatIndex = 0;
 static void buildMeatMenu() {
   meatMenuCount = 0;
   for (uint8_t i = 0; i < 3; i++) {
-    float t = rawProbeF(meatProbeIds[i]);
+    float t = rawProbeF(meatProbeIds[i], calRailV());
     if (!isnan(t)) {
       meatMenuProbe[meatMenuCount] = i;
       snprintf(meatMenuLabel[meatMenuCount], sizeof(meatMenuLabel[0]), "MEAT%u", i + 1);
@@ -1804,6 +1834,7 @@ void processState(CWG_LCD& lcd) {
         lastSample = millis() - 1000;  // take the first sample straight away
         drawNeeded = true;
         calIceReading_F = NAN;  // no stale ice value from an earlier probe
+        railWinCount = 0;
         hasRunFlag = 1;
       }
 
@@ -1820,39 +1851,19 @@ void processState(CWG_LCD& lcd) {
           drawNeeded = true;
         } else if ((unsigned long)(millis() - lastSample) >= 1000) {
           lastSample = millis();
-          lastReading = rawProbeF(calSelectedProbe);
+          lastReading = rawProbeF(calSelectedProbe, railWindowMean(calRailV()));
           drawNeeded = true;
 
           if (isnan(lastReading)) {
             sampleCount = 0;  // unplugged or open: restart the settling window
           } else {
-            if (sampleCount < 10) {
-              iceSamples[sampleCount++] = lastReading;
-            } else {  // slide the window: drop the oldest, add the newest
-              for (uint8_t i = 1; i < 10; i++) {
-                iceSamples[i - 1] = iceSamples[i];
-              }
-              iceSamples[9] = lastReading;
-            }
-
-            if (sampleCount == 10) {
-              float lo = iceSamples[0];
-              float hi = iceSamples[0];
-              float sum = 0.0f;
-              for (uint8_t i = 0; i < 10; i++) {
-                if (iceSamples[i] < lo) lo = iceSamples[i];
-                if (iceSamples[i] > hi) hi = iceSamples[i];
-                sum += iceSamples[i];
-              }
-              if (hi - lo < 0.5f) {
-                calIceReading_F = sum / 10.0f;  // average of the settled window
-                captured = true;
-                Log.print(F("ice point captured for "));
-                Log.print(calNames[calSelectedProbe]);
-                Log.print(F(": "));
-                Log.print(calIceReading_F, 2);
-                Log.println(F(" degF"));
-              }
+            if (settleStep(lastReading, iceSamples, sampleCount, calIceReading_F)) {
+              captured = true;
+              Log.print(F("ice point captured for "));
+              Log.print(calNames[calSelectedProbe]);
+              Log.print(F(": "));
+              Log.print(calIceReading_F, 2);
+              Log.println(F(" degF"));
             }
           }
         }
@@ -1929,6 +1940,7 @@ void processState(CWG_LCD& lcd) {
           Log.println(calBoilRef_F);
           capturing = true;
           boilCount = 0;
+          railWinCount = 0;
           boilStart = millis();
           boilLastSample = millis() - 1000;  // first sample straight away
           drawNeeded = true;
@@ -1941,7 +1953,7 @@ void processState(CWG_LCD& lcd) {
             drawNeeded = true;
           } else if ((unsigned long)(millis() - boilLastSample) >= 1000) {
             boilLastSample = millis();
-            boilLast = rawProbeF(calSelectedProbe);
+            boilLast = rawProbeF(calSelectedProbe, railWindowMean(calRailV()));
             if (settleStep(boilLast, boilWindow, boilCount, calBoilReading_F)) {
               boilDone = true;
               Log.print(F("boil point captured for "));
