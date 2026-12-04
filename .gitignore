@@ -72,3 +72,8 @@ grabcad/
 # Build output captured for debugging
 build_*.txt
 *.backup
+
+# calibration logs (local only)
+ice_log*.txt
+meat1_*.txt
+swap_test.txt
