@@ -153,7 +153,8 @@ static bool resumeUnverified = false;
 // Called from setup() after the time sync. Returns true if an interrupted cook needs the
 // resume prompt. A stale cook (12 h or more) is closed here and is never prompted.
 
-constexpr int16_t CAL_MENU_COUNT = 5;  // PIT, MEAT1, MEAT2, MEAT3, BACK
+constexpr int16_t CAL_MENU_COUNT = 6;  // PIT, MEAT1, MEAT2, MEAT3, All probes, BACK
+constexpr int16_t CAL_MENU_BATCH = 5;  // All probes (plugged-in only)
 ProbeId calSelectedProbe = PROBE_PIT;  // probe currently being calibrated
 static const char* const calNames[] = {"PIT", "MEAT1", "MEAT2", "MEAT3"};  // index = ProbeId
 constexpr unsigned long CAL_ICE_TIMEOUT_MS = 120000;  // give up after two minutes
@@ -1808,6 +1809,10 @@ void processState(CWG_LCD& lcd) {
         if (prevEncoderValue == CAL_MENU_COUNT) {  // Back
           smokerState = changeSettings;
           hasRunFlag = 0;
+        } else if (prevEncoderValue == CAL_MENU_BATCH) {  // All probes
+          calWizStart(-1);
+          smokerState = calBatch;
+          hasRunFlag = 0;
         } else {
           calSelectedProbe = (ProbeId)(prevEncoderValue - 1);
           smokerState = calWaitIce;  // not written yet, see note below
@@ -1815,7 +1820,8 @@ void processState(CWG_LCD& lcd) {
         }
       }
 
-      if (button.triggered(DOUBLE_TAP) && prevEncoderValue != CAL_MENU_COUNT) {
+      if (button.triggered(DOUBLE_TAP) && prevEncoderValue != CAL_MENU_COUNT
+          && prevEncoderValue != CAL_MENU_BATCH) {
         ProbeId id = (ProbeId)(prevEncoderValue - 1);
         calReset(id);
         Log.print(F("calibration reset for "));
@@ -1826,6 +1832,95 @@ void processState(CWG_LCD& lcd) {
       if (button.triggered(HOLD)) {
         smokerState = changeSettings;
         hasRunFlag = 0;
+      }
+    } break;
+
+    case calBatch: {
+      static unsigned long lastTickMs = 0;
+      static bool refRangeSet = false;
+      static bool summaryDrawn = false;
+      static int16_t lastDrawnRef = -1;
+      static int16_t tapRef = 0;
+
+      encoder.getCount();  // Do not remove the getCount() calls.
+
+      if (hasRunFlag == 0) {
+        hasRunFlag = 1;
+        lastTickMs = 0;
+        refRangeSet = false;
+        summaryDrawn = false;
+        lastDrawnRef = -1;
+      }
+
+      // Hold aborts from any batch screen, back to the calibrate menu (as the single-probe flow does).
+      if (button.triggered(HOLD)) {
+        smokerState = calProbeMenu;
+        hasRunFlag = 0;
+        break;
+      }
+
+      // Read the press once per loop, so it is handled on the screen it was pressed on.
+      bool tap = button.triggered(SINGLE_TAP);
+      if (tap) {
+        tapRef = prevEncoderValue;  // the encoder value at the press is the boil reference
+      }
+
+      if (calWizActive()) {
+        if (calWizStage() == CW_BOIL_REF && !refRangeSet) {
+          encoder.newRange(185, 215, 212, false, currentEncoderState);  // boil reference hard stops
+          prevEncoderValue = currentEncoderState.currentValue;
+          refRangeSet = true;
+          lastDrawnRef = -1;
+        }
+
+        bool due = (unsigned long)(millis() - lastTickMs) >= 1000;
+        if (due || tap) {
+          CalWizInput in;
+          float rail = railWindowMean(calRailV());
+          for (uint8_t i = 0; i < PROBE_COUNT; i++) {
+            float v = NAN;
+            in.measF[i] = rawProbeRead((ProbeId)i, rail, &v);
+            in.vadc[i] = v;
+            in.plugged[i] = !isnan(in.measF[i]);
+          }
+          in.railMean = rail;
+          in.tap = tap;
+          in.hold = false;  // hold is handled above
+          in.boilRefEntered = (float)tapRef;
+          calWizTick(in);
+          lastTickMs = millis();
+
+          if (calWizStage() != CW_BOIL_REF) {
+            char lines[4][24];
+            const char* ln[4];
+            uint8_t n = calWizLines(lines);
+            for (uint8_t k = 0; k < n; k++) {
+              ln[k] = lines[k];
+            }
+            lcd.showCalList(calWizHeader(), ln, n, calWizHint());
+          }
+        }
+
+        if (calWizStage() == CW_BOIL_REF && prevEncoderValue != lastDrawnRef) {
+          lcd.showCalCapture("BOIL REFERENCE", "Set boil temp", prevEncoderValue, true, calWizHint());
+          lastDrawnRef = prevEncoderValue;
+        }
+      } else {
+        // Done or cancelled: draw the summary once. A press returns to the calibrate menu.
+        if (!summaryDrawn) {
+          char lines[4][24];
+          const char* ln[4];
+          uint8_t n = calWizLines(lines);
+          for (uint8_t k = 0; k < n; k++) {
+            ln[k] = lines[k];
+          }
+          lcd.showCalList(calWizHeader(), ln, n, calWizHint());
+          summaryDrawn = true;
+        }
+        if (tap) {
+          smokerState = calProbeMenu;
+          hasRunFlag = 0;
+        }
       }
     } break;
 

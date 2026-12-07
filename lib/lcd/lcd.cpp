@@ -116,23 +116,26 @@ void CWG_LCD::showCalProbeMenu(int16_t prevEncoderValue) {
   clearScreen();
   drawUIFrame("CALIBRATE");
 
-  static const char* calLabels[6] = {"",  // index 0 unused - menu values are 1-based
-                                     "PIT", "MEAT1", "MEAT2", "MEAT3", "Back"};
-  int16_t index = constrain(prevEncoderValue, 1, 5);
+  static const char* calLabels[7] = {"",  // index 0 unused - menu values are 1-based
+                                     "PIT", "MEAT1", "MEAT2", "MEAT3", "All probes", "Back"};
+  int16_t index = constrain(prevEncoderValue, 1, 6);
 
   tft.setTextDatum(MC_DATUM);
   tft.setTextColor(TFT_WHITE, TFT_BLACK);
   tft.drawString(calLabels[index], 120, 120, 4);
 
   tft.setTextColor(TFT_LIGHTGREY, TFT_BLACK);
-  if (index == 5) {
+  if (index == 6) {
     tft.drawString("Press: back", 120, 160, 2);
+  } else if (index == 5) {
+    tft.drawString("Press: calibrate all", 120, 150, 2);
+    tft.drawString("Plugged-in only", 120, 170, 2);
   } else {
     tft.drawString("Press: calibrate", 120, 150, 2);
     tft.drawString("Dbl-press: reset", 120, 170, 2);
   }
 
-  drawProgressDots(index, 5);
+  drawProgressDots(index, 6);
 }
 
 void CWG_LCD::showCalCapture(const char* header, const char* message, float value, bool hasValue,

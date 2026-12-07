@@ -264,7 +264,7 @@ uint8_t calWizLines(char out[][24]) {
 
 const char* calWizHeader() {
   switch (stage) {
-    case CW_ICE:       return "ICE (optional)";
+    case CW_ICE:       return "ICE (recommended)";
     case CW_BOIL_REF:  return "BOIL REFERENCE";
     case CW_BOIL:      return "BOIL POINT";
     case CW_DONE:      return "CALIBRATION";
