@@ -175,6 +175,8 @@ void calPrintHelp() {
   Log.println(F("  charge                          show charge drawn from the power bank"));
   Log.println(F("  chargeReset                     restart the charge count at 0"));
   Log.println(F("                                  needs yes: cal, calReset, railV, chargeReset"));
+  Log.println(F("  calLog on|off|status [probe]    readings once a second, off at boot"));
+  Log.println(F("                                  probes: PIT, MEAT1, MEAT2, MEAT3"));
   Log.println(F("  passkey                         show the BLE pair code"));
   Log.println(F("  cookShow                        show whether a cook is stored"));
   Log.println(
@@ -217,6 +219,62 @@ static String warningFor(const String& cmd) {
     return "Change the 5 V rail reference? Changes every temperature reading.";
   if (cmd == "chargeReset") return "Reset the charge count to 0? The battery estimate restarts.";
   return "Reset calibration to defaults? Readings stay, but lose their correction.";
+}
+
+// calLog: per-probe serial readings. Off at every boot; state is RAM only.
+static bool calLogOn[PROBE_COUNT] = {false, false, false, false};
+static const char* const calLogNames[PROBE_COUNT] = {"PIT", "MEAT1", "MEAT2", "MEAT3"};
+
+static int calLogFindProbe(const String& name) {
+  for (uint8_t i = 0; i < PROBE_COUNT; i++) {
+    if (name.equalsIgnoreCase(calLogNames[i])) {
+      return i;
+    }
+  }
+  return -1;
+}
+
+static void calLogPrintStatus() {
+  Log.print(F("calLog:"));
+  for (uint8_t i = 0; i < PROBE_COUNT; i++) {
+    Log.print(' ');
+    Log.print(calLogNames[i]);
+    Log.print(calLogOn[i] ? F("=on") : F("=off"));
+  }
+  Log.println();
+}
+
+// Handles: calLog | calLog status | calLog on|off [probe]
+static void calLogCommand(const String& cmd) {
+  String arg = cmd.substring(6);  // text after "calLog"
+  arg.trim();
+  int sp = arg.indexOf(' ');
+  String word = (sp < 0) ? arg : arg.substring(0, sp);
+  String target = (sp < 0) ? String("") : arg.substring(sp + 1);
+  target.trim();
+
+  if (word.length() == 0 || word == "status") {
+    calLogPrintStatus();
+    return;
+  }
+  if (word != "on" && word != "off") {
+    Log.println(F("usage: calLog on|off|status [PIT|MEAT1|MEAT2|MEAT3]"));
+    return;
+  }
+  bool value = (word == "on");
+  if (target.length() == 0) {
+    for (uint8_t i = 0; i < PROBE_COUNT; i++) {
+      calLogOn[i] = value;
+    }
+  } else {
+    int id = calLogFindProbe(target);
+    if (id < 0) {
+      Log.println(F("unknown probe: use PIT, MEAT1, MEAT2 or MEAT3"));
+      return;
+    }
+    calLogOn[id] = value;
+  }
+  calLogPrintStatus();
 }
 
 // Parses one complete command line. Commands are case-sensitive except the probe name:
@@ -264,6 +322,11 @@ static void handleCommand(String cmd) {
     Log.print(F("Warning!  "));
     Log.println(warningFor(cmd));
     Log.println(F("Expert use only. Type yes to apply, or no to cancel."));
+    return;
+  }
+
+  if (cmd == "calLog" || cmd.startsWith("calLog ")) {
+    calLogCommand(cmd);
     return;
   }
 
@@ -510,3 +573,14 @@ void calPollSerial() {
 }
 // Runs one command line from any source (USB or BLE), exactly as the USB port does
 void calRunCommand(const String& cmd) { handleCommand(cmd); }
+
+bool calLogWanted(ProbeId id) { return calLogOn[id]; }
+
+bool calLogAnyOn() {
+  for (uint8_t i = 0; i < PROBE_COUNT; i++) {
+    if (calLogOn[i]) {
+      return true;
+    }
+  }
+  return false;
+}

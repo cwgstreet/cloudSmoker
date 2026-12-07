@@ -261,6 +261,7 @@ void loop() {
 
   // cal / calShow / calReset commands from the serial monitor
   calPollSerial();
+  calLogTick();
 
   ina226.updateCharge();  // coulomb counter for power bank SOC, once per second
   bleSerialPump();        // BLE serial: send queued output to the phone

@@ -39,4 +39,9 @@ void calPrintHelp();
 float calRailV();
 bool calSetRailV(float volts);
 
+// calLog: per-probe readings on the serial terminal, off at boot
+bool calLogWanted(ProbeId id);  // true if calLog is on for this probe
+bool calLogAnyOn();             // true if calLog is on for any probe
+void calLogTick();              // prints the selected probes once a second
+
 #endif  // CALIBRATION_H

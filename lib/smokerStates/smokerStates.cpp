@@ -267,7 +267,7 @@ static float probeF(SteinhartHart& sh, ProbeId id, float vccV, float vadcV) {
 // Raw Steinhart-Hart reading in degF for one probe, with no calibration applied.
 // Prints the measured divider voltage each time, for diagnosis during calibration.
 // Returns NAN for an unplugged or open probe, so a capture can be refused.
-static float rawProbeF(ProbeId id, float railV) {
+static float rawProbeRead(ProbeId id, float railV, float* vOut) {
   float v = NAN;
   SteinhartHart* sh = nullptr;
 
@@ -292,8 +292,15 @@ static float rawProbeF(ProbeId id, float railV) {
       return NAN;
   }
 
-  float tempF = sh->getTempFahrenheit(railV, v);
-  return tempF;
+  if (vOut) {
+    *vOut = v;
+  }
+  return sh->getTempFahrenheit(railV, v);
+}
+
+// Capture code uses this form: degF only.
+static float rawProbeF(ProbeId id, float railV) {
+  return rawProbeRead(id, railV, nullptr);
 }
 
 // Rolling mean of the live +5 V rail over the last 10 capture samples. Rail wander moves the
@@ -2049,5 +2056,29 @@ void processState(CWG_LCD& lcd) {
     default: {
       smokerState = bbqStatus;
     } break;
+  }
+}
+
+
+// calLog: prints each probe selected with calLog once a second, in the CAL line format.
+// Called from the main loop in every state. Uses the raw curve, not the calibration.
+void calLogTick() {
+  static uint32_t lastMs = 0;
+  if (!calLogAnyOn()) {
+    return;
+  }
+  if ((uint32_t)(millis() - lastMs) < 1000) {
+    return;
+  }
+  lastMs = millis();
+  float rail = calRailV();
+  for (uint8_t i = 0; i < PROBE_COUNT; i++) {
+    ProbeId id = (ProbeId)i;
+    if (!calLogWanted(id)) {
+      continue;
+    }
+    float v = NAN;
+    float tempF = rawProbeRead(id, rail, &v);
+    Log.printf("CAL %s vadc=%.5f rail=%.4f tempF=%.2f t=%lu\n", calNames[id], v, rail, tempF, millis());
   }
 }
