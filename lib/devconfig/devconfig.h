@@ -28,6 +28,10 @@ uint32_t devBlePasskey();  // six-digit random code, created on first use
 String devOtaPassword();     // created on first use, never empty
 String devOtaPasswordGet();  // returns the stored OTA password, or empty if none; never creates one
 
+// Power bank keep-awake: periodic CPU load so a power bank does not auto-off. Off by default.
+bool devKeepAwake();
+void devSetKeepAwake(bool on);
+
 #ifdef DEBUG_OTA
 void devOtaPasswordClear();
 #endif

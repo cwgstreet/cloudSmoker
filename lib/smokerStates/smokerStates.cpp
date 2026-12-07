@@ -23,6 +23,7 @@
 // include local libraries
 #include "calibration.h"
 #include "calwizard.h"  // batch calibration state machine (not yet wired in)
+#include "keepawake.h"  // power bank keep-awake setting and pulse
 #include "cookstore.h"
 #include "devconfig.h"
 void WifiManager_initialise(bool openPortalNow);
@@ -1080,6 +1081,10 @@ void processState(CWG_LCD& lcd) {
             smokerState = updateCheck;
             hasRunFlag = 0;
             break;
+          case MENU_KEEPAWAKE:
+            smokerState = keepAwakeMenu;
+            hasRunFlag = 0;
+            break;
           case MENU_BACK:
             smokerState = launchPad;
             hasRunFlag = 0;
@@ -1389,6 +1394,36 @@ void processState(CWG_LCD& lcd) {
         bleSerialApply(bleSerialEnabled);
         Log.print(F("BLE serial set -> "));
         Log.println(bleSerialEnabled ? F("on") : F("off"));
+        smokerState = changeSettings;
+        hasRunFlag = 0;
+      }
+
+      if (button.triggered(HOLD)) {
+        smokerState = changeSettings;
+        hasRunFlag = 0;
+      }
+    } break;
+
+    case keepAwakeMenu: {
+      static int16_t lastDrawn = -1;
+      encoder.getCount();  // Do not remove the getCount() calls.
+
+      if (hasRunFlag == 0) {
+        encoder.newRange(1, 2, keepAwakeOn() ? 2 : 1, true, currentEncoderState);  // wraps
+        prevEncoderValue = currentEncoderState.currentValue;
+        hasRunFlag = 1;
+        lastDrawn = -1;
+      }
+
+      if (prevEncoderValue != lastDrawn) {
+        lcd.showKeepAwakeToggle((uint8_t)prevEncoderValue);
+        lastDrawn = prevEncoderValue;
+      }
+
+      if (button.triggered(SINGLE_TAP)) {
+        keepAwakeSet(prevEncoderValue == 2);  // saves to NVS and applies at once
+        Log.print(F("keep power bank awake -> "));
+        Log.println(prevEncoderValue == 2 ? F("on") : F("off"));
         smokerState = changeSettings;
         hasRunFlag = 0;
       }

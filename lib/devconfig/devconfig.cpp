@@ -89,3 +89,8 @@ String devOtaPasswordGet() { return cfg.getString("otapw", ""); }
 // One-off: removes the stored OTA password. devOtaPassword() creates a new one when next called.
 void devOtaPasswordClear() { cfg.remove("otapw"); }
 #endif
+
+// Power bank keep-awake: off by default. Stored as a bool in NVS.
+bool devKeepAwake() { return cfg.getBool("keepawake", false); }
+
+void devSetKeepAwake(bool on) { cfg.putBool("keepawake", on); }

@@ -585,6 +585,31 @@ void CWG_LCD::showBleToggle(uint8_t selected, uint32_t passkey) {
   drawProgressDots(selected, 2);
 }
 
+// Keep-awake toggle: selected 2 = on, 1 = off. Shown from the settings menu.
+void CWG_LCD::showKeepAwakeToggle(uint8_t selected) {
+  clearScreen();
+  drawUIFrame("KEEP AWAKE");
+
+  bool on = (selected == 2);
+  tft.setTextDatum(MC_DATUM);
+  tft.setTextColor(TFT_WHITE, TFT_BLACK);
+  tft.drawString(on ? "On" : "Off", 120, 80, 4);
+
+  tft.setTextColor(TFT_YELLOW, TFT_BLACK);
+  if (on) {
+    tft.drawString("Small load every 8 s", 120, 114, 2);
+    tft.drawString("Uses some battery", 120, 136, 2);
+  } else {
+    tft.drawString("For power banks that", 120, 114, 2);
+    tft.drawString("switch off during cooks", 120, 136, 2);
+  }
+
+  tft.setTextColor(TFT_WHITE, TFT_BLACK);
+  tft.drawString("Hold: back", 120, 196, 2);
+
+  drawProgressDots(selected, 2);
+}
+
 // Settings menu. A label containing '|' is drawn on two lines, split at the bar.
 void CWG_LCD::showSettingsMenu(int16_t prevEncoderValue) {
   clearScreen();
@@ -593,7 +618,7 @@ void CWG_LCD::showSettingsMenu(int16_t prevEncoderValue) {
   // Index 0 unused: menu values are 1-based. One label per MENU_* entry, in order.
   static const char* menuLabels[MENU_COUNT + 1] = {"", "Meat Temp|Target", "Pit Temp|Target", "Units",
                                                    "Calibrate|Probes", "Rail|Voltage", "Power Bank",
-                                                   "BLE Serial", "Connectivity", "Check|Update", "Back"};
+                                                   "BLE Serial", "Connectivity", "Check|Update", "Keep Awake|Bank", "Back"};
 
   int16_t index = constrain(prevEncoderValue, 1, (int16_t)MENU_COUNT);
 

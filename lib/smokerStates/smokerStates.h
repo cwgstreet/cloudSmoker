@@ -33,6 +33,7 @@ enum entryStates_t {
   calWaitIce,      // settling and capture at 0 degF
   calBatch,        // batch calibration through calwizard
   calReview,       // review stored points and save the probes that pass
+  keepAwakeMenu,   // on/off for the power bank keep-awake pulse
   calWaitBoil,     // reference temperature entry and capture at boiling
   calResult,       // show gain and offset, save or cancel
   railStatus,      // bench check: INA226 rail and stored rail voltage

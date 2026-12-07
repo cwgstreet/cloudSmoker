@@ -113,6 +113,8 @@ CWG_LCD lcd;
 void printNvsStats();
 #endif
 
+#include "keepawake.h"  // power bank keep-awake pulse
+
 void setup() {
   Serial.begin(SERIAL_MONITOR_SPEED);
 
@@ -262,6 +264,7 @@ void loop() {
   // cal / calShow / calReset commands from the serial monitor
   calPollSerial();
   calLogTick();
+  keepAwakeTick();
 
   ina226.updateCharge();  // coulomb counter for power bank SOC, once per second
   bleSerialPump();        // BLE serial: send queued output to the phone

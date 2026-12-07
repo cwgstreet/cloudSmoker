@@ -26,8 +26,9 @@ enum SettingsMenu {
   MENU_BLE = 7,
   MENU_SETUP = 8,
   MENU_UPDATE = 9,
-  MENU_BACK = 10,
-  MENU_COUNT = 10
+  MENU_KEEPAWAKE = 10,
+  MENU_BACK = 11,
+  MENU_COUNT = 11
 };
 
 class CWG_LCD {
@@ -62,6 +63,7 @@ class CWG_LCD {
   void showListMenu(const char* header, const char* const* labels, const char* const* details,
                     uint8_t count, uint8_t selected);
   void showBleToggle(uint8_t selected, uint32_t passkey);
+  void showKeepAwakeToggle(uint8_t selected);
   void showResumePrompt(bool timeUnverified);
   void showInitMessage(const char* line1, const char* line2);
   void showCalProbeMenu(int16_t prevEncoderValue);
