@@ -28,6 +28,7 @@ void calWizStart(int8_t onlyProbe);  // -1 = all probes, else one probe
 void calWizTick(const CalWizInput& in);
 CalWizStage calWizStage();
 bool calWizActive();
+bool calWizProbeUsed(uint8_t i);  // selected in this run and plugged in at the last tick
 uint8_t calWizLines(char out[][24]);  // one line per selected probe, returns the count (max 4)
 const char* calWizHeader();
 const char* calWizHint();

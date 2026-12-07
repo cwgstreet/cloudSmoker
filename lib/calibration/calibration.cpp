@@ -657,3 +657,34 @@ bool calLogAnyOn() {
   }
   return false;
 }
+
+int calSolveFromPoints(ProbeId id, float& gain, float& offset) {
+  CalPoint ice;
+  CalPoint boil;
+  bool hasIce = calPointLoad(id, false, ice);
+  bool hasBoil = calPointLoad(id, true, boil);
+  if (hasIce && hasBoil) {
+    float den = boil.measF - ice.measF;
+    if (den < 5.0f && den > -5.0f) {
+      return -1;
+    }
+    gain = (boil.refF - ice.refF) / den;
+    offset = ice.refF - gain * ice.measF;
+    return 3;
+  }
+  if (hasBoil) {
+    gain = 1.0f;
+    offset = boil.refF - boil.measF;
+    return 2;
+  }
+  if (hasIce) {
+    gain = 1.0f;
+    offset = ice.refF - ice.measF;
+    return 1;
+  }
+  return 0;
+}
+
+bool calLimitsOk(float gain, float offset) {
+  return gain >= 0.9f && gain <= 1.1f && offset >= -9.0f && offset <= 9.0f;
+}

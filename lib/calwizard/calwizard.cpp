@@ -231,6 +231,8 @@ void calWizTick(const CalWizInput& in) {
 
 CalWizStage calWizStage() { return stage; }
 
+bool calWizProbeUsed(uint8_t i) { return i < PROBE_COUNT && selected[i] && runs[i].plugged; }
+
 bool calWizActive() { return stage == CW_ICE || stage == CW_BOIL_REF || stage == CW_BOIL; }
 
 // Line format: "PIT   settling   38.1F". Unplugged probes show "unplugged" and no reading.

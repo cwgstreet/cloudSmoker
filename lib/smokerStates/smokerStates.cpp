@@ -1820,12 +1820,20 @@ void processState(CWG_LCD& lcd) {
         }
       }
 
-      if (button.triggered(DOUBLE_TAP) && prevEncoderValue != CAL_MENU_COUNT
-          && prevEncoderValue != CAL_MENU_BATCH) {
-        ProbeId id = (ProbeId)(prevEncoderValue - 1);
-        calReset(id);
-        Log.print(F("calibration reset for "));
-        Log.println(calNames[id]);
+      if (button.triggered(DOUBLE_TAP) && prevEncoderValue != CAL_MENU_COUNT) {
+        if (prevEncoderValue == CAL_MENU_BATCH) {
+          for (uint8_t i = 0; i < PROBE_COUNT; i++) {
+            calReset((ProbeId)i);
+            calPointClear((ProbeId)i);
+          }
+          Log.println(F("all probes reset to factory, stored points cleared"));
+        } else {
+          ProbeId id = (ProbeId)(prevEncoderValue - 1);
+          calReset(id);
+          calPointClear(id);
+          Log.print(F("calibration reset for "));
+          Log.println(calNames[id]);
+        }
         lastDrawnSelection = -1;  // redraw the menu
       }
 
@@ -1838,7 +1846,6 @@ void processState(CWG_LCD& lcd) {
     case calBatch: {
       static unsigned long lastTickMs = 0;
       static bool refRangeSet = false;
-      static bool summaryDrawn = false;
       static int16_t lastDrawnRef = -1;
       static int16_t tapRef = 0;
 
@@ -1848,7 +1855,6 @@ void processState(CWG_LCD& lcd) {
         hasRunFlag = 1;
         lastTickMs = 0;
         refRangeSet = false;
-        summaryDrawn = false;
         lastDrawnRef = -1;
       }
 
@@ -1906,21 +1912,86 @@ void processState(CWG_LCD& lcd) {
           lastDrawnRef = prevEncoderValue;
         }
       } else {
-        // Done or cancelled: draw the summary once. A press returns to the calibrate menu.
-        if (!summaryDrawn) {
-          char lines[4][24];
-          const char* ln[4];
-          uint8_t n = calWizLines(lines);
-          for (uint8_t k = 0; k < n; k++) {
-            ln[k] = lines[k];
+        smokerState = calReview;
+        hasRunFlag = 0;
+      }
+    } break;
+
+    case calReview: {
+      static uint8_t n = 0;
+      static uint8_t ids[PROBE_COUNT];
+      static int8_t modes[PROBE_COUNT];
+      static float gains[PROBE_COUNT];
+      static float offs[PROBE_COUNT];
+      static bool oks[PROBE_COUNT];
+      static bool drawn = false;
+
+      encoder.getCount();  // Do not remove the getCount() calls.
+
+      if (hasRunFlag == 0) {
+        hasRunFlag = 1;
+        drawn = false;
+        n = 0;
+        for (uint8_t i = 0; i < PROBE_COUNT; i++) {
+          if (!calWizProbeUsed(i)) {
+            continue;
           }
-          lcd.showCalList(calWizHeader(), ln, n, calWizHint());
-          summaryDrawn = true;
+          float g = 1.0f;
+          float o = 0.0f;
+          int m = calSolveFromPoints((ProbeId)i, g, o);
+          ids[n] = i;
+          modes[n] = (int8_t)m;
+          gains[n] = g;
+          offs[n] = o;
+          oks[n] = (m > 0) && calLimitsOk(g, o);
+          n++;
         }
-        if (tap) {
-          smokerState = calProbeMenu;
-          hasRunFlag = 0;
+      }
+
+      if (!drawn) {
+        char lines[4][24];
+        const char* ln[4];
+        uint8_t shown = 0;
+        if (n == 0) {
+          snprintf(lines[0], 24, "no probes plugged in");
+          ln[0] = lines[0];
+          shown = 1;
         }
+        for (uint8_t k = 0; k < n && k < 4; k++) {
+          const char* mode = (modes[k] == 3) ? "both" : (modes[k] == 2) ? "boil" : (modes[k] == 1) ? "ice" : "";
+          if (modes[k] < 0) {
+            snprintf(lines[k], 24, "%-5s too close", calNames[ids[k]]);
+          } else if (modes[k] == 0) {
+            snprintf(lines[k], 24, "%-5s no points", calNames[ids[k]]);
+          } else if (!oks[k]) {
+            snprintf(lines[k], 24, "%-5s %-4s out of range", calNames[ids[k]], mode);
+          } else {
+            snprintf(lines[k], 24, "%-5s %-4s g%.3f %+.1fF", calNames[ids[k]], mode, gains[k], offs[k]);
+          }
+          ln[k] = lines[k];
+          shown = k + 1;
+        }
+        lcd.showCalList("REVIEW", ln, shown, n == 0 ? "Press to return" : "Press save  Hold discard");
+        drawn = true;
+      }
+
+      // Hold discards everything, from any review screen.
+      if (button.triggered(HOLD)) {
+        smokerState = calProbeMenu;
+        hasRunFlag = 0;
+        break;
+      }
+
+      if (button.triggered(SINGLE_TAP)) {
+        uint8_t saved = 0;
+        for (uint8_t k = 0; k < n; k++) {
+          if (oks[k] && calSet((ProbeId)ids[k], gains[k], offs[k])) {
+            saved++;
+          }
+        }
+        Log.printf("review: %d of %d probes saved\n", (int)saved, (int)n);
+        smokerState = calProbeMenu;
+        hasRunFlag = 0;
       }
     } break;
 
@@ -2189,6 +2260,6 @@ void calLogTick() {
     }
     float v = NAN;
     float tempF = rawProbeRead(id, rail, &v);
-    Log.printf("CAL %s vadc=%.5f rail=%.4f tempF=%.2f t=%lu\n", calNames[id], v, rail, tempF, millis());
+    Log.printf("CAL %s vadc=%.5f rail=%.4f tempF=%.2f cal=%.2f t=%lu\n", calNames[id], v, rail, tempF, calApplyF(id, tempF), millis());
   }
 }

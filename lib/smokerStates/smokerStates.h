@@ -32,6 +32,7 @@ enum entryStates_t {
   calProbeMenu,    // choose which probe to calibrate, or reset it
   calWaitIce,      // settling and capture at 0 degF
   calBatch,        // batch calibration through calwizard
+  calReview,       // review stored points and save the probes that pass
   calWaitBoil,     // reference temperature entry and capture at boiling
   calResult,       // show gain and offset, save or cancel
   railStatus,      // bench check: INA226 rail and stored rail voltage

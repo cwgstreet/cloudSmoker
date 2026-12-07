@@ -129,7 +129,7 @@ void CWG_LCD::showCalProbeMenu(int16_t prevEncoderValue) {
     tft.drawString("Press: back", 120, 160, 2);
   } else if (index == 5) {
     tft.drawString("Press: calibrate all", 120, 150, 2);
-    tft.drawString("Plugged-in only", 120, 170, 2);
+    tft.drawString("Dbl-press: reset all", 120, 170, 2);
   } else {
     tft.drawString("Press: calibrate", 120, 150, 2);
     tft.drawString("Dbl-press: reset", 120, 170, 2);

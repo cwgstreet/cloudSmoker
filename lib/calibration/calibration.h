@@ -57,4 +57,9 @@ bool calPointLoad(ProbeId id, bool boil, CalPoint& out);      // false if no poi
 bool calPointPresent(ProbeId id, bool boil);
 void calPointClear(ProbeId id);                               // removes both points for one probe
 
+// Gain and offset from the stored points. Returns 0 no points, 1 ice only, 2 boil only,
+// 3 both, or -1 if the two points are too close together to fit a gain.
+int calSolveFromPoints(ProbeId id, float& gain, float& offset);
+bool calLimitsOk(float gain, float offset);  // same limits calSet enforces
+
 #endif  // CALIBRATION_H
