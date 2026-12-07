@@ -22,6 +22,7 @@
 
 // include local libraries
 #include "calibration.h"
+#include "calwizard.h"  // batch calibration state machine (not yet wired in)
 #include "cookstore.h"
 #include "devconfig.h"
 void WifiManager_initialise(bool openPortalNow);
