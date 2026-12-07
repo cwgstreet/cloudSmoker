@@ -175,6 +175,7 @@ void calPrintHelp() {
   Log.println(F("  charge                          show charge drawn from the power bank"));
   Log.println(F("  chargeReset                     restart the charge count at 0"));
   Log.println(F("                                  needs yes: cal, calReset, railV, chargeReset"));
+  Log.println(F("  calPoints                       show stored ice and boil points"));
   Log.println(F("  calLog on|off|status [probe]    readings once a second, off at boot"));
   Log.println(F("                                  probes: PIT, MEAT1, MEAT2, MEAT3"));
   Log.println(F("  passkey                         show the BLE pair code"));
@@ -277,6 +278,73 @@ static void calLogCommand(const String& cmd) {
   calLogPrintStatus();
 }
 
+// Stored calibration points, kept in the "cal" namespace. Keys are e.g. MEAT1_bm (boil, measured).
+// A point exists when its vadc key is present. Field letters: v vadc, r rail, m measF, k refF.
+static void calPointKey(ProbeId id, bool boil, char field, char* out, size_t len) {
+  snprintf(out, len, "%s_%c%c", calLogNames[id], boil ? 'b' : 'i', field);
+}
+
+bool calPointSave(ProbeId id, bool boil, const CalPoint& p) {
+  const float vals[4] = {p.vadc, p.rail, p.measF, p.refF};
+  const char fields[4] = {'v', 'r', 'm', 'k'};
+  char k[16];
+  for (uint8_t i = 0; i < 4; i++) {
+    calPointKey(id, boil, fields[i], k, sizeof(k));
+    if (prefs.putFloat(k, vals[i]) != sizeof(float)) {
+      return false;
+    }
+  }
+  return true;
+}
+
+bool calPointLoad(ProbeId id, bool boil, CalPoint& out) {
+  char k[16];
+  calPointKey(id, boil, 'v', k, sizeof(k));
+  if (!prefs.isKey(k)) {
+    return false;
+  }
+  float* vals[4] = {&out.vadc, &out.rail, &out.measF, &out.refF};
+  const char fields[4] = {'v', 'r', 'm', 'k'};
+  for (uint8_t i = 0; i < 4; i++) {
+    calPointKey(id, boil, fields[i], k, sizeof(k));
+    *vals[i] = prefs.getFloat(k, NAN);
+  }
+  return true;
+}
+
+bool calPointPresent(ProbeId id, bool boil) {
+  char k[16];
+  calPointKey(id, boil, 'v', k, sizeof(k));
+  return prefs.isKey(k);
+}
+
+void calPointClear(ProbeId id) {
+  const char fields[4] = {'v', 'r', 'm', 'k'};
+  char k[16];
+  for (uint8_t b = 0; b < 2; b++) {
+    for (uint8_t i = 0; i < 4; i++) {
+      calPointKey(id, b == 1, fields[i], k, sizeof(k));
+      prefs.remove(k);
+    }
+  }
+}
+
+// calPoints command: prints each stored point, or "none".
+static void calPointsPrint() {
+  for (uint8_t i = 0; i < PROBE_COUNT; i++) {
+    for (uint8_t b = 0; b < 2; b++) {
+      CalPoint p;
+      Log.print(calLogNames[i]);
+      Log.print(b == 1 ? F(" boil  ") : F(" ice   "));
+      if (!calPointLoad((ProbeId)i, b == 1, p)) {
+        Log.println(F("none"));
+        continue;
+      }
+      Log.printf("vadc=%.5f rail=%.4f meas=%.2f ref=%.2f\n", p.vadc, p.rail, p.measF, p.refF);
+    }
+  }
+}
+
 // Parses one complete command line. Commands are case-sensitive except the probe name:
 //   cal <probe> <gain> <offset>   e.g.  cal PIT 1.0526 -2.105
 //   calReset                      return all four probes to identity
@@ -327,6 +395,11 @@ static void handleCommand(String cmd) {
 
   if (cmd == "calLog" || cmd.startsWith("calLog ")) {
     calLogCommand(cmd);
+    return;
+  }
+
+  if (cmd == "calPoints") {
+    calPointsPrint();
     return;
   }
 

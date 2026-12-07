@@ -267,6 +267,10 @@ static float probeF(SteinhartHart& sh, ProbeId id, float vccV, float vadcV) {
 // Raw Steinhart-Hart reading in degF for one probe, with no calibration applied.
 // Prints the measured divider voltage each time, for diagnosis during calibration.
 // Returns NAN for an unplugged or open probe, so a capture can be refused.
+// Last reading taken by rawProbeRead, for the capture code to store with a point.
+static float lastProbeVadc = NAN;
+static float lastProbeRail = NAN;
+
 static float rawProbeRead(ProbeId id, float railV, float* vOut) {
   float v = NAN;
   SteinhartHart* sh = nullptr;
@@ -295,6 +299,8 @@ static float rawProbeRead(ProbeId id, float railV, float* vOut) {
   if (vOut) {
     *vOut = v;
   }
+  lastProbeVadc = v;
+  lastProbeRail = railV;
   return sh->getTempFahrenheit(railV, v);
 }
 
@@ -1866,6 +1872,10 @@ void processState(CWG_LCD& lcd) {
           } else {
             if (settleStep(lastReading, iceSamples, sampleCount, calIceReading_F)) {
               captured = true;
+              if (!calPointSave(calSelectedProbe, false,
+                                CalPoint{lastProbeVadc, lastProbeRail, calIceReading_F, 32.0f})) {
+                Log.println(F("ice point not saved to NVS"));
+              }
               Log.print(F("ice point captured for "));
               Log.print(calNames[calSelectedProbe]);
               Log.print(F(": "));
@@ -1963,6 +1973,10 @@ void processState(CWG_LCD& lcd) {
             boilLast = rawProbeF(calSelectedProbe, railWindowMean(calRailV()));
             if (settleStep(boilLast, boilWindow, boilCount, calBoilReading_F)) {
               boilDone = true;
+              if (!calPointSave(calSelectedProbe, true,
+                                CalPoint{lastProbeVadc, lastProbeRail, calBoilReading_F, (float)calBoilRef_F})) {
+                Log.println(F("boil point not saved to NVS"));
+              }
               Log.print(F("boil point captured for "));
               Log.print(calNames[calSelectedProbe]);
               Log.print(F(": "));

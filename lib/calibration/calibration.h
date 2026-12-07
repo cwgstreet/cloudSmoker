@@ -44,4 +44,17 @@ bool calLogWanted(ProbeId id);  // true if calLog is on for this probe
 bool calLogAnyOn();             // true if calLog is on for any probe
 void calLogTick();              // prints the selected probes once a second
 
+// Stored calibration points (one ice and one boil per probe). measF is the reading from the
+// factory curve when captured; refF is the reference the fit uses (32.0 for ice).
+struct CalPoint {
+  float vadc;   // raw divider voltage, for diagnostics
+  float rail;   // rail voltage used for the capture
+  float measF;  // measured degF from the factory curve
+  float refF;   // reference degF
+};
+bool calPointSave(ProbeId id, bool boil, const CalPoint& p);  // false if NVS write failed
+bool calPointLoad(ProbeId id, bool boil, CalPoint& out);      // false if no point stored
+bool calPointPresent(ProbeId id, bool boil);
+void calPointClear(ProbeId id);                               // removes both points for one probe
+
 #endif  // CALIBRATION_H
