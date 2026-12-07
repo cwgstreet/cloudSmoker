@@ -321,7 +321,7 @@ void bleSerialApply(bool on) {
 void bleSerialPump() {
 #ifdef DEBUG_BLE_STATUS
   static uint32_t statusMs = 0;
-  if ((uint32_t)(millis() - statusMs) > 2000) {
+  if (bleInited && (uint32_t)(millis() - statusMs) > 2000) {
     statusMs = millis();
     nvs_stats_t nst;
     nvs_get_stats(NULL, &nst);
