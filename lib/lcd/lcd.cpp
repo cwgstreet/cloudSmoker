@@ -229,10 +229,12 @@ void CWG_LCD::showResumePrompt(bool timeUnverified) {
 
   tft.setTextDatum(MC_DATUM);
   tft.setTextColor(TFT_WHITE, TFT_BLACK);
-  tft.drawString("Tap: resume", 120, 105, 2);
+  tft.drawString("Tap: resume", 120, 95, 2);
 
   tft.setTextColor(TFT_LIGHTGREY, TFT_BLACK);
-  tft.drawString("Hold: restart", 120, 135, 2);
+  tft.drawString("Hold: restart", 120, 120, 2);
+  tft.drawString("Dbl-press: options", 120, 145, 2);
+  tft.drawString("Bank changed? Dbl-press", 120, 195, 2);
 
   if (timeUnverified) {
     tft.setTextColor(TFT_YELLOW, TFT_BLACK);

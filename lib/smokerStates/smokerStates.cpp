@@ -78,6 +78,8 @@ extern float meatTarget[3];
 static const float BANK_USABLE_FACTOR = 0.74f;
 float bankCapacity_mAh = 10000.0f;     // nominal capacity from the box, kept across cooks
 uint8_t bankStartPct = 100;            // charge when plugged in, reset to 100 for each new cook
+bool settingsFromPrompt = false;  // Settings was opened from the resume prompt
+bool bankSwapPending = false;     // Power Bank edit from Settings during a stored cook: reset count on save
 static uint8_t bankEditIndex = 0;      // 0 = capacity, 1 = charge
 bool bleSerialEnabled = true;          // BLE serial on or off, saved to NVS
 static bool bankEditFromCook = false;  // true while the bank editor is run from the cook menu
@@ -931,6 +933,8 @@ bool sendThingSpeak(float meat1F, float meat1TargetF, float meat2F, float meat3F
   return code == 200 && entryId > 0;
 }
 
+decltype(smokerState) settingsBack = changeSettings;  // where settings sub-states return to
+
 void processState(CWG_LCD& lcd) {
   // Declare this at the top of the function to avoid switch-case initialization bypass errors
   int16_t currentEncoderValue;
@@ -983,7 +987,7 @@ void processState(CWG_LCD& lcd) {
       if (button.triggered(DOUBLE_TAP)) {
         yield();
         hasRunFlag = 0;
-        smokerState = changeSettings;
+        smokerState = settingsBack;
       }
       if (button.triggered(SINGLE_TAP)) {
         yield();
@@ -1034,6 +1038,8 @@ void processState(CWG_LCD& lcd) {
                            // which moved() depends on, so removing them would change behaviour.
 
       if (hasRunFlag == 0) {
+        settingsBack = changeSettings;
+        settingsFromPrompt = false;
         encoder.newRange(1, MENU_COUNT, 1, true, currentEncoderState);  // menus always wrap
         prevEncoderValue = currentEncoderState.currentValue;
         hasRunFlag = 1;
@@ -1088,14 +1094,14 @@ void processState(CWG_LCD& lcd) {
             hasRunFlag = 0;
             break;
           case MENU_BACK:
-            smokerState = launchPad;
+            smokerState = settingsFromPrompt ? resumePrompt : launchPad;
             hasRunFlag = 0;
             break;
         }
       }
 
       if (button.triggered(HOLD)) {
-        smokerState = splashScreen;
+        smokerState = settingsFromPrompt ? resumePrompt : splashScreen;
         hasRunFlag = 0;
       }
     } break;
@@ -1124,13 +1130,13 @@ void processState(CWG_LCD& lcd) {
                                : F("degF Flag set - Temperature units now in degF!"));
           lastDrawnSelection = -1;  // force redraw so "Current: degX" updates immediately
         } else if (prevEncoderValue == 2) {
-          smokerState = changeSettings;
+          smokerState = settingsBack;
           hasRunFlag = 0;
         }
       }
 
       if (button.triggered(HOLD)) {
-        smokerState = changeSettings;
+        smokerState = settingsBack;
         hasRunFlag = 0;
       }
     } break;
@@ -1226,10 +1232,17 @@ void processState(CWG_LCD& lcd) {
     case resumePrompt: {
       if (enteringState) {
         lcd.showResumePrompt(resumeUnverified);
-        notifyRebootDuringCook();
+        if (!settingsFromPrompt) {
+          notifyRebootDuringCook();  // not again when returning from Settings
+        }
+        settingsFromPrompt = false;
       }
 
-      if (button.triggered(SINGLE_TAP)) {
+      if (button.triggered(DOUBLE_TAP)) {
+        settingsFromPrompt = true;
+        smokerState = cookMenu;
+        hasRunFlag = 0;
+      } else if (button.triggered(SINGLE_TAP)) {
         applyResume();  // carries on with the stored cook; sets smokerState to getTemp
         hasRunFlag = 0;
       } else if (button.triggered(HOLD)) {
@@ -1320,6 +1333,7 @@ void processState(CWG_LCD& lcd) {
 
       // Hold opens the cook menu
       if (button.triggered(HOLD)) {
+        settingsFromPrompt = false;  // opened from the cook, not the prompt
         smokerState = cookMenu;
         hasRunFlag = 0;
         break;
@@ -1334,42 +1348,77 @@ void processState(CWG_LCD& lcd) {
 
     case cookMenu: {
       static int16_t lastDrawnSelection = -1;
-      static const char* const menuLabels[3] = {"End cook", "New bank", "Cancel"};
-      static const char* const menuDetails[3] = {"back to setup", "reset charge", "keep cooking"};
+      // COOK OPTIONS. Calibrate, Rail, Connectivity and Check Update are not listed, so they
+      // cannot be reached during a stored cook.
+      static const char* const menuLabels[8] = {"Keep cooking", "New bank", "Keep awake", "BLE serial",
+                                                "Units", "Meat target", "PIT target", "End cook"};
+      static const char* const menuDetails[8] = {"keep this cook", "capacity, charge",
+                                                 "pulse every 8 s", "phone terminal",
+                                                 "degF or degC", "done temperature",
+                                                 "min and max", "back to setup"};
       encoder.getCount();  // Do not remove the getCount() calls.
 
       if (hasRunFlag == 0) {
-        encoder.newRange(1, 3, 1, true, currentEncoderState);  // menus wrap
+        encoder.newRange(1, 8, 1, true, currentEncoderState);  // menus wrap
         prevEncoderValue = currentEncoderState.currentValue;
         hasRunFlag = 1;
         lastDrawnSelection = -1;
       }
 
       if (prevEncoderValue != lastDrawnSelection) {
-        lcd.showListMenu("COOK", menuLabels, menuDetails, 3, (uint8_t)prevEncoderValue);
+        lcd.showListMenu("COOK OPTIONS", menuLabels, menuDetails, 8, (uint8_t)prevEncoderValue);
         lastDrawnSelection = prevEncoderValue;
       }
 
       if (button.triggered(SINGLE_TAP)) {
-        if (prevEncoderValue == 1) {  // End cook: clears the stored cook, back to setup
-          cookSaveEnd();
-          resetCookSettingsToDefaults();
-          Log.println(F("cook ended by user -> setup"));
-          smokerState = splashScreen;
-          hasRunFlag = 0;
-        } else if (prevEncoderValue == 2) {  // New bank: capacity, then charge, then reset
-          bankEditFromCook = true;
-          bankEditIndex = 0;
-          smokerState = editBank;
-          hasRunFlag = 0;
-        } else {  // Cancel
-          smokerState = bbqStatus;
-          hasRunFlag = 0;
+        switch (prevEncoderValue) {
+          case 1:  // Keep cooking: the prompt if opened from it, otherwise the cook
+            smokerState = settingsFromPrompt ? resumePrompt : bbqStatus;
+            hasRunFlag = 0;
+            break;
+          case 2:  // New bank: capacity, then charge, then the count reset
+            bankEditFromCook = true;
+            bankEditIndex = 0;
+            smokerState = editBank;
+            hasRunFlag = 0;
+            break;
+          case 3:
+            settingsBack = cookMenu;
+            smokerState = keepAwakeMenu;
+            hasRunFlag = 0;
+            break;
+          case 4:
+            settingsBack = cookMenu;
+            smokerState = bleMenu;
+            hasRunFlag = 0;
+            break;
+          case 5:
+            settingsBack = cookMenu;
+            smokerState = setTempUnits;
+            hasRunFlag = 0;
+            break;
+          case 6:
+            settingsBack = cookMenu;
+            smokerState = meatTempMenu;
+            hasRunFlag = 0;
+            break;
+          case 7:
+            settingsBack = cookMenu;
+            smokerState = pitTempMenu;
+            hasRunFlag = 0;
+            break;
+          case 8:  // End cook: clears the stored cook, back to setup
+            cookSaveEnd();
+            resetCookSettingsToDefaults();
+            Log.println(F("cook ended by user -> setup"));
+            smokerState = splashScreen;
+            hasRunFlag = 0;
+            break;
         }
       }
 
-      if (button.triggered(HOLD)) {
-        smokerState = bbqStatus;
+      if (button.triggered(HOLD)) {  // cancel: back where it was opened from
+        smokerState = settingsFromPrompt ? resumePrompt : bbqStatus;
         hasRunFlag = 0;
       }
     } break;
@@ -1396,12 +1445,12 @@ void processState(CWG_LCD& lcd) {
         bleSerialApply(bleSerialEnabled);
         Log.print(F("BLE serial set -> "));
         Log.println(bleSerialEnabled ? F("on") : F("off"));
-        smokerState = changeSettings;
+        smokerState = settingsBack;
         hasRunFlag = 0;
       }
 
       if (button.triggered(HOLD)) {
-        smokerState = changeSettings;
+        smokerState = settingsBack;
         hasRunFlag = 0;
       }
     } break;
@@ -1426,12 +1475,12 @@ void processState(CWG_LCD& lcd) {
         keepAwakeSet(prevEncoderValue == 2);  // saves to NVS and applies at once
         Log.print(F("keep power bank awake -> "));
         Log.println(prevEncoderValue == 2 ? F("on") : F("off"));
-        smokerState = changeSettings;
+        smokerState = settingsBack;
         hasRunFlag = 0;
       }
 
       if (button.triggered(HOLD)) {
-        smokerState = changeSettings;
+        smokerState = settingsBack;
         hasRunFlag = 0;
       }
     } break;
@@ -1462,7 +1511,7 @@ void processState(CWG_LCD& lcd) {
       if (button.triggered(SINGLE_TAP)) {
         uint8_t entry = (uint8_t)prevEncoderValue - 1;
         if (meatMenuProbe[entry] == 255) {  // Back
-          smokerState = changeSettings;
+          smokerState = settingsBack;
           hasRunFlag = 0;
         } else {
           editMeatIndex = meatMenuProbe[entry];
@@ -1472,7 +1521,7 @@ void processState(CWG_LCD& lcd) {
       }
 
       if (button.triggered(HOLD)) {
-        smokerState = changeSettings;
+        smokerState = settingsBack;
         hasRunFlag = 0;
       }
     } break;
@@ -1562,7 +1611,7 @@ void processState(CWG_LCD& lcd) {
 
       if (button.triggered(SINGLE_TAP)) {
         if (prevEncoderValue == 3) {  // Back
-          smokerState = changeSettings;
+          smokerState = settingsBack;
           hasRunFlag = 0;
         } else {
           editPitIndex = (uint8_t)(prevEncoderValue - 1);  // 0 = Min, 1 = Max
@@ -1572,7 +1621,7 @@ void processState(CWG_LCD& lcd) {
       }
 
       if (button.triggered(HOLD)) {
-        smokerState = changeSettings;
+        smokerState = settingsBack;
         hasRunFlag = 0;
       }
     } break;
@@ -1669,17 +1718,18 @@ void processState(CWG_LCD& lcd) {
 
       if (button.triggered(SINGLE_TAP)) {
         if (prevEncoderValue == 3) {  // Back
-          smokerState = changeSettings;
+          smokerState = settingsBack;
           hasRunFlag = 0;
         } else {
           bankEditIndex = (uint8_t)(prevEncoderValue - 1);  // 0 = capacity, 1 = charge
+          bankSwapPending = settingsFromPrompt;  // a bank change during a stored cook resets the count
           smokerState = editBank;
           hasRunFlag = 0;
         }
       }
 
       if (button.triggered(HOLD)) {
-        smokerState = changeSettings;
+        smokerState = settingsBack;
         hasRunFlag = 0;
       }
     } break;
@@ -1728,7 +1778,7 @@ void processState(CWG_LCD& lcd) {
           Log.println(F("%"));
         }
 
-        if (bankEditFromCook) {
+        if (bankEditFromCook || bankSwapPending) {
           if (isCapacity) {
             bankEditIndex = 1;  // next, ask for the charge of the new bank
             smokerState = editBank;
@@ -1741,8 +1791,9 @@ void processState(CWG_LCD& lcd) {
             cookForceCheckpoint(ina226.getChargeUsed_mAh());  // save the reset count now
             resetBankForecast();
             bankEditFromCook = false;
+            bankSwapPending = false;
             Log.println(F("new bank: charge count reset, forecast re-armed"));
-            smokerState = bbqStatus;
+            smokerState = settingsFromPrompt ? resumePrompt : bbqStatus;
             hasRunFlag = 0;
           }
         } else {
@@ -1752,8 +1803,9 @@ void processState(CWG_LCD& lcd) {
       }
 
       if (button.triggered(HOLD)) {
-        smokerState = bankEditFromCook ? bbqStatus : bankMenu;
+        smokerState = bankEditFromCook ? cookMenu : bankMenu;
         bankEditFromCook = false;
+        bankSwapPending = false;
         hasRunFlag = 0;
       }
     } break;
@@ -1785,7 +1837,7 @@ void processState(CWG_LCD& lcd) {
         }
       }
       if (phase == 1 && (button.triggered(SINGLE_TAP) || button.triggered(HOLD))) {
-        smokerState = changeSettings;
+        smokerState = settingsBack;
         hasRunFlag = 0;
       }
     } break;
@@ -1801,7 +1853,7 @@ void processState(CWG_LCD& lcd) {
       // Stays open for three minutes, or until Hold. Submitting the form saves at once.
       if (!portalPump() || button.triggered(HOLD)) {
         portalClose();
-        smokerState = changeSettings;
+        smokerState = settingsBack;
         hasRunFlag = 0;
       }
     } break;
@@ -1822,7 +1874,7 @@ void processState(CWG_LCD& lcd) {
       }
 
       if (button.triggered(HOLD)) {
-        smokerState = changeSettings;
+        smokerState = settingsBack;
         hasRunFlag = 0;
       }
     } break;
@@ -1844,7 +1896,7 @@ void processState(CWG_LCD& lcd) {
 
       if (button.triggered(SINGLE_TAP)) {
         if (prevEncoderValue == CAL_MENU_COUNT) {  // Back
-          smokerState = changeSettings;
+          smokerState = settingsBack;
           hasRunFlag = 0;
         } else if (prevEncoderValue == CAL_MENU_BATCH) {  // All probes
           calWizStart(-1);
@@ -1875,7 +1927,7 @@ void processState(CWG_LCD& lcd) {
       }
 
       if (button.triggered(HOLD)) {
-        smokerState = changeSettings;
+        smokerState = settingsBack;
         hasRunFlag = 0;
       }
     } break;
