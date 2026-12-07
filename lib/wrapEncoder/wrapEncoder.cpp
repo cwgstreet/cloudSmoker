@@ -83,11 +83,13 @@ int16_t WrapEncoder::getCount() {
   if (encoder.getState(currentEncoderState)) {
     currentEncoderValue = currentEncoderState.currentValue;
     if (currentEncoderValue != prevEncoderValue) {
+#ifdef ENCODER_DEBUG
       Log.println();
       Log.print(F("WrapEncoder::getCount() Encoder: currentEncoderValue = "));
       Log.print(currentEncoderValue);
       Log.print(F(" / prevEncoderValue = "));
       Log.println(prevEncoderValue);
+#endif
 
       prevEncoderValue = currentEncoderValue;
       return currentEncoderValue;
@@ -102,6 +104,7 @@ bool WrapEncoder::moved() {
 
   if (encoder.getState(currentEncoderState)) {  // checks for state change (movement)
     currentEncoderValue = currentEncoderState.currentValue;
+#ifdef ENCODER_DEBUG
     // debug statements:
     Log.println();
     Log.print(F("WrapEncoder::moved() -> prevEncoderValue: "));  // debug
@@ -109,11 +112,13 @@ bool WrapEncoder::moved() {
     Log.print(F(" / currentEncoderValue = currentEncoderState.currentValue: "));  // debug
     Log.println(currentEncoderValue);
     // end debug statements:
+#endif
   }
   currentEncoderValue = currentEncoderState.currentValue;
 
   if (currentEncoderValue != prevEncoderValue) {
     prevEncoderValue = currentEncoderValue;
+#ifdef ENCODER_DEBUG
     // debug statements:
     Log.println();
     Log.println(
@@ -124,6 +129,7 @@ bool WrapEncoder::moved() {
     Log.print(F(" / currentEncoderValue: "));  // debug
     Log.println(currentEncoderValue);
     // end debug statements:
+#endif
     return 1;  // true if encoder value changes
   } else {
     return 0;  // false if encoder value does not change

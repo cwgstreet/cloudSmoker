@@ -965,9 +965,11 @@ void processState(CWG_LCD& lcd) {
 
     case launchPad: {
       if (hasRunFlag == 0) {
+#ifdef ENCODER_DEBUG
         Log.println(
             F("Run Once! (launchPad::hasRunFlag == 0); Changing Encoder Settings - setTempUnits "
               "0,1,0"));
+#endif
         encoder.newSettings(0, 1, 1, currentEncoderState);
         currentEncoderValue = currentEncoderState.currentValue;
         prevEncoderValue = currentEncoderValue;
