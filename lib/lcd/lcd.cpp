@@ -157,6 +157,23 @@ void CWG_LCD::showCalCapture(const char* header, const char* message, float valu
   tft.drawString(hint, 120, 170, 2);
 }
 
+// Batch calibration screen: one line per probe (name, state, reading), up to four lines.
+// The caller formats each line, so this screen has no probe logic of its own.
+void CWG_LCD::showCalList(const char* header, const char* const* lines, uint8_t count,
+                          const char* hint) {
+  clearScreen();
+  drawUIFrame(header);
+
+  tft.setTextDatum(MC_DATUM);
+  tft.setTextColor(TFT_WHITE, TFT_BLACK);
+  for (uint8_t i = 0; i < count && i < 4; i++) {
+    tft.drawString(lines[i], 120, 80 + i * 22, 2);
+  }
+
+  tft.setTextColor(TFT_LIGHTGREY, TFT_BLACK);
+  tft.drawString(hint, 120, 170, 2);
+}
+
 void CWG_LCD::showCalResult(const char* probeName, float gain, float offset, bool showValues,
                             const char* note, const char* hint) {
   clearScreen();

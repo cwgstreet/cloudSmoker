@@ -67,6 +67,8 @@ class CWG_LCD {
   void showCalProbeMenu(int16_t prevEncoderValue);
   void showCalCapture(const char* header, const char* message, float value, bool hasValue,
                       const char* hint);
+  void showCalList(const char* header, const char* const* lines, uint8_t count,
+                   const char* hint);
   void showCalResult(const char* probeName, float gain, float offset, bool showValues,
                      const char* note, const char* hint);
   void showSetTempUnitsMenu(int16_t prevEncoderValue, bool degCFlag);
