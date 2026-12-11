@@ -518,7 +518,7 @@ void CWG_LCD::showPortalScreen() {
   tft.drawString("Join Wi-Fi:", 120, 90, 4);
 
   tft.setTextColor(TFT_YELLOW, TFT_BLACK);
-  tft.drawString("cloudSmoker_setup_AP", 120, 122, 2);
+  tft.drawString("cloudSmoker_setUp_AP", 120, 122, 2);
 
   tft.setTextColor(TFT_WHITE, TFT_BLACK);
   tft.drawString("then tap Configure WiFi", 120, 148, 2);
