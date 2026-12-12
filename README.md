@@ -1,8 +1,17 @@
+<table>
+  <tr>
+    <td valign="middle">
+
 [![GPLv3](https://img.shields.io/badge/Firmware-GPLv3-blue?logo=gnu&style=flat-square)](https://www.gnu.org/licenses/gpl-3.0.html)
 [![CC BY-NC-SA 4.0](https://img.shields.io/badge/Hardware-CC_BY--NC--SA_4.0-orange?logo=creativecommons&style=flat-square)](https://creativecommons.org/licenses/by-nc-sa/4.0/)
 [![CC BY-NC-SA 4.0](https://img.shields.io/badge/Enclosure-CC_BY--NC--SA_4.0-orange?logo=creativecommons&style=flat-square)](https://creativecommons.org/licenses/by-nc-sa/4.0/)
 
-<img src="https://raw.githubusercontent.com/cwgstreet/cloudSmoker/main/Images/CloudSmoker2%20graphic%20shadow.png" width="200" alt="cloudSmoker2 logo">
+</td>
+    <td align="right" valign="middle">
+      <img src="https://raw.githubusercontent.com/cwgstreet/cloudSmoker/main/Images/CloudSmoker2%20graphic%20shadow.png" width="200" alt="cloudSmoker2 logo">
+    </td>
+  </tr>
+</table>
 
 # cloudSmoker2
 
