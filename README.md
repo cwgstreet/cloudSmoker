@@ -2,22 +2,22 @@
 [![CC BY-NC-SA 4.0](https://img.shields.io/badge/Hardware-CC_BY--NC--SA_4.0-orange?logo=creativecommons&style=flat-square)](https://creativecommons.org/licenses/by-nc-sa/4.0/)
 [![CC BY-NC-SA 4.0](https://img.shields.io/badge/Enclosure-CC_BY--NC--SA_4.0-orange?logo=creativecommons&style=flat-square)](https://creativecommons.org/licenses/by-nc-sa/4.0/)
 
-<img src="https://raw.githubusercontent.com/cwgstreet/cloudSmoker/main/Images/cloudSmoker2_icon/cloudSmoker2_icon_256.png" width="120" alt="cloudSmoker2 logo">
+<img src="https://raw.githubusercontent.com/cwgstreet/cloudSmoker/main/Images/CloudSmoker2%20graphic%20shadow.png" width="200" alt="cloudSmoker2 logo">
 
 # cloudSmoker2
 
-The **cloudSmoker** is a WiFi-enabled barbeque temperature monitor designed to take the guesswork out of low-and-slow cooks. 
+The **cloudSmoker** is a WiFi-enabled barbeque temperature monitor designed to take the guesswork out of low-and-slow cooks.
 
 Building on the reliable foundation of the original cloudSmoker1 2022 release, Version 2 modernises the platform with a focus on precision, expanded capabilities, and a more comprehensive hardware design.
-
 
 ## What's new
 
 * **Four probes.** The pit probe and up to three meat probes. Each meat probe has its own done target and alert.
 * **Better measurement.** A 16-bit ADC, bias resistors selected for the probe range, insert detection on every probe, and a guided calibration routine.
-* **Power bank remaining charge monitoring.** The device estimates the charge left in its USB-C power bank, and warns you if the bank looks unlikely to last a 14-hour cook.
+* **Power bank monitoring.** The device estimates the charge left in its USB-C power bank, and warns you if the bank looks unlikely to last a 14-hour cook.
 * **Compact hardware.** A surface-mount board assembled by JLCPCB, in an enclosure measuring 100 × 100 × 35 mm, smaller than cloudSmoker1's.
-* **Signed updates.** Over the Air (**OTA**) firmware updates are checked by the device before they're installed, and the device returns to the previous version if a new one fails to start.
+* **Alerts to your phone.** Push notifications through ntfy when the pit drifts out of range, a meat probe reaches its target, a cut's cooling reaches food-safety limits, a probe is lost, the power bank is running short, or the device restarts during a cook.
+* **Signed updates.** Firmware updates are checked by the device before they're installed, and the device returns to the previous version if a new one fails to start.
 
 ## Repository map
 
@@ -56,4 +56,8 @@ cloudSmoker1 is legacy and is no longer supported. Its code and design are kept 
 |:--- |:--- |
 | Firmware (`src/`, `lib/`, `platformio.ini`) | GNU GPL v3 |
 | Hardware (`Hardware/`) | CC BY-NC-SA 4.0 |
-| Enclosure (`Enclosure/`) | CC BY-NC-SA 4.0
+| Enclosure (`Enclosure/`) | CC BY-NC-SA 4.0 |
+| Images, documentation and `docs/` | CC BY-NC-SA 4.0 |
+| cloudSmoker1 (`v1-legacy` branch) | MIT |
+
+The full texts are in [licence.md](licence.md). Third-party libraries and datasheets keep their own licences, and the file headers credit them.
