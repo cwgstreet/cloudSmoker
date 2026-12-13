@@ -53,6 +53,13 @@ The [wiki](https://github.com/cwgstreet/cloudSmoker/wiki) covers the design, the
 * **Building one:** [Building a cloudSmoker2](https://github.com/cwgstreet/cloudSmoker/wiki/Building-a-cloudSmoker2).
 * **Changing the firmware or publishing releases:** [Forking and Modifying](https://github.com/cwgstreet/cloudSmoker/wiki/Forking-and-Modifying).
 
+<p align="center">
+  <img width="700" src="https://raw.githubusercontent.com/cwgstreet/cloudSmoker/main/Images/Cook%20Images/Smoked_Brisket_and_CloudSmoker2_Device.png">
+  <br>
+  <b>cloudSmoker2 in action</b>
+</p>
+---
+
 ## cloudSmoker1 (legacy)
 
 cloudSmoker1 is the first generation, built on an ESP8266 from off-the-shelf modules. It was written up on [Hackaday](https://hackaday.com/2022/08/09/smoking-meat-finds-natural-home-in-the-cloud/) in 2022.
