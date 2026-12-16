@@ -126,6 +126,11 @@ void setup() {
 
   cookStoreBegin();
   devConfigBegin();
+
+  //! ONE-OFF WIPE: uncomment both lines, flash, boot, check the log, then recomment and reflash.
+  // devWipeCredentials();
+  // wifiWipeCredentials();
+
   bleSerialEnabled = bleSerialLoad();
   bleSerialApply(bleSerialEnabled);
 

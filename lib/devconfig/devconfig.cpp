@@ -94,3 +94,13 @@ void devOtaPasswordClear() { cfg.remove("otapw"); }
 bool devKeepAwake() { return cfg.getBool("keepawake", false); }
 
 void devSetKeepAwake(bool on) { cfg.putBool("keepawake", on); }
+
+// ONE-OFF: erase the stored keys and topic before a device is given away
+void devWipeCredentials() {
+  cfg.remove("tskey");
+  cfg.remove("tschan");
+  cfg.remove("ntfy");     // a new random topic is created on the next boot
+  cfg.remove("otapw");    // OTA password is created again when first needed
+  cfg.remove("passkey");  // BLE pair code is created again on first use
+  Serial.println(F("devconfig: credentials erased"));
+}

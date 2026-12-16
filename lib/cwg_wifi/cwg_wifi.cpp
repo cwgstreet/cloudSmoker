@@ -49,7 +49,8 @@ void WifiManager_initialise(bool openPortalNow) {
   wm.addParameter(&tsParam);
   wm.addParameter(&ntfyParam);
   String chanNow = devThingSpeakChannel();
-  WiFiManagerParameter chanParam("tschan", "ThingSpeak channel ID (blank = no link)", chanNow.c_str(), 12);
+  WiFiManagerParameter chanParam("tschan", "ThingSpeak channel ID (blank = no link)",
+                                 chanNow.c_str(), 12);
   wm.addParameter(&chanParam);
   // Save on submit, so the values are stored even if the portal never returns
   wm.setSaveParamsCallback([&]() {
@@ -126,7 +127,8 @@ void portalOpen() {
   portalNtfy = new WiFiManagerParameter("ntfy", "ntfy topic (blank = off)", topicNow.c_str(), 40);
   portalWm->addParameter(portalTs);
   String chanNow = devThingSpeakChannel();
-  portalChan = new WiFiManagerParameter("tschan", "ThingSpeak channel ID (blank = no link)", chanNow.c_str(), 12);
+  portalChan = new WiFiManagerParameter("tschan", "ThingSpeak channel ID (blank = no link)",
+                                        chanNow.c_str(), 12);
   portalWm->addParameter(portalChan);
   portalWm->addParameter(portalNtfy);
 
@@ -183,3 +185,12 @@ void portalClose() {
   Serial.print(F(", ntfy: "));
   Serial.println(devNtfyTopic().length() ? F("on") : F("off"));
 }
+
+// ONE-OFF: erase the Wi-Fi network and password stored by WiFiManager
+void wifiWipeCredentials() {
+  WiFi.disconnect(true, true);  // drop the connection and erase the stored network
+  WiFiManager wm;
+  wm.resetSettings();
+  Serial.println(F("wifi: stored network erased"));
+}
+

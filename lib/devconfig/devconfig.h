@@ -34,5 +34,7 @@ void devSetKeepAwake(bool on);
 
 #ifdef DEBUG_OTA
 void devOtaPasswordClear();
+void devWipeCredentials();  // ONE-OFF, see devconfig.cpp
 #endif
+void devWipeCredentials();  // ONE-OFF, see devconfig.cpp
 #endif  // DEVCONFIG_H

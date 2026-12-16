@@ -33,4 +33,5 @@ void portalOpen();
 bool portalPump();  // call each pass while the portal is open; false once it has closed
 void portalClose();
 
+void wifiWipeCredentials();  // ONE-OFF, see cwg_wifi.cpp
 #endif  // end header guard
