@@ -14,6 +14,7 @@
 </table>
 
 # cloudSmoker2
+<img src="https://raw.githubusercontent.com/cwgstreet/cloudSmoker/main/Images/rib_roast_on_webber.jpg" align="right" width="200" alt="cloudSmoker2">
 
 The **cloudSmoker** is a WiFi-enabled barbeque temperature monitor designed to take the guesswork out of low-and-slow cooks.
 
